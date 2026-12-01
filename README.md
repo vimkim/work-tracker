@@ -52,7 +52,7 @@ Each tool below is good at what it was built for. Five of them are recall tools;
 | **Storage** | One SQLite WAL file | SQLite WAL + Chroma (Python sidecar) | Separate Rust engine (iii), in RAM, flushed every 2 s | SQLite + sqlite-vec + FTS5 | Markdown files as source, SQLite index | `MEMORY.md`/`USER.md` (2,200/1,375-char caps), SQLite FTS5 | Dolt SQL |
 | **Scope unit** | Exact Work Directory | Git root basename | Git root basename | Team, user, agent, session | Path prefix in the repository | Whole profile | — |
 | **Session-start injection** | Brief of the `cwd` (≤ 9,000 chars) | Recent observations (≤ 10,000 chars) | Available, off by default | Persona and index in the system prompt | First 8 KB of `MEMORY.md`, not per `cwd` | Memory-file snapshot in the system prompt | `bd prime` injects usage and memory; the agent queries state with `bd ready` |
-| **Audit / history** | Immutable History Entries with Actor | Delete only, no history | Edit in viewer, version chain | Limited | Edit files directly, supersede chain | File edits, `.bak` snapshots, no history | — |
+| **Audit / history** | Immutable History Entries with Actor | Delete only, no history | Edit in viewer, version chain | Limited | Edit files directly, supersede chain | File edits, `.bak` snapshots, no history | Dolt commit per write, `bd history` |
 | **Runtime footprint** | One binary, no daemon | Node + Bun + uv + Python + daemon | Node + Rust engine + 3 ports, 0.2–1 GB RSS | Node + proxy + LLM key | Python 3.12 + uv | Large Python framework | Go + Dolt; `dolt sql-server` daemon for concurrent writes |
 
 Recall and a task ledger can coexist: keep durable facts and preferences in `CLAUDE.md` or a recall tool, and changing task state in Work Tracker.
@@ -72,7 +72,7 @@ One ledger in daily use for about 16 weeks (2026-08-11 to 2026-12-01), shared by
 
 ## When work-tracker is not the right tool
 
-- **You want automatic recall of what agents did.** Work Tracker records only what someone writes. If an agent never calls it, nothing is recorded: over the last 14 days of the ledger above, 27% of Claude Code sessions with 50 or more tool calls in tracked directories never called it (not all of them had something worth recording). A recall tool captures without asking.
+- **You want automatic recall of what agents did.** Work Tracker records only what someone writes. If an agent never calls it, nothing is recorded: in a scan of the author's Claude Code session transcripts for the 14 days before 2026-12-01, 27% of sessions with 50 or more tool calls in directories known to the ledger never called it (not all of them had something worth recording). A recall tool captures without asking.
 - **You need semantic search.** `search` is case-insensitive substring matching where every term must appear. There are no embeddings.
 - **You need cross-machine sync.** The ledger is one SQLite file on one host. Snapshots can be copied elsewhere, but nothing synchronizes ledgers.
 - **You need a team task board.** There are no accounts, assignments, or exclusive claims, and the dashboard is read-only and binds to localhost by default. An Actor attributes a History Entry; it is not an owner.
@@ -137,7 +137,7 @@ The skill teaches agents to check the tracker with `doctor`, search for and crea
 - [Usage](docs/usage.md): commands, listing, Work Directory scoping, dependencies, agent and script usage, search, and colors.
 - [Session-start brief and hooks](docs/hooks.md): how `brief` and `hook session-start` deliver state.
 - [Planning with Todo](docs/planning.md): Planned Dates, Due Dates, Priority, and the Todo View.
-- <a id="back-up-and-recover-your-archive"></a>[Backups, recovery, and health checks](docs/operations.md): snapshots, daily backups, restore, `doctor`, and retention.
+- [Backups, recovery, and health checks](docs/operations.md): snapshots, daily backups, restore, `doctor`, and retention.
 - [Read-only dashboard](docs/dashboard.md): serving over an SSH tunnel and Host checks.
 - Design notes: [Work Directory design](docs/work-directory-design.md) and [Todo design](docs/todo-design.md).
 - [Architecture decision records](docs/adr/).

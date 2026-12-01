@@ -30,5 +30,5 @@ SQLite snapshots avoid relying on either as the recovery format. Existing list
 and History Entry contracts remain unchanged, and SQLite stays the only live
 writable store.
 
-See the [backup and recovery guide](../../README.md#back-up-and-recover-your-archive)
+See the [backup and recovery guide](../operations.md)
 and the [SQLite backup API documentation](https://www.sqlite.org/backup.html).
