@@ -38,4 +38,4 @@ Work Tracker preserves the current status and context of long-running work acros
 - `just check` — run formatting, Clippy, and tests.
 - `just release` — build an optimized binary.
 - `just install` / `just uninstall` — manage the current-user installation.
-- `just serve` — run the localhost dashboard with the default database.
+- `just serve` — run the dashboard with the default database on `0.0.0.0:8787`; use `just serve 127.0.0.1:8787` to bind to localhost only.

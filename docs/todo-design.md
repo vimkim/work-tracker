@@ -44,7 +44,7 @@ SQLite remains the sole writable truth. Calendar source files or secondary writa
 
 Verified compatibility trap: old Tracker::open resets PRAGMA user_version to1. Migration cannot rely on that marker alone. Existing old update SQL names old fields explicitly, preserving additive columns. Test actual old/new access rather than trusting version metadata. Preserve current retention behavior and do not introduce unrelated database rewrites.
 
-Tracker repository: `/home/vimkim/gh/work-tracker`; design/source worktree: `/home/vimkim/gh/work-tracker-todo-working-days`, branch `feat/todo-working-days` (historical branch name retained).
+Design/source work used a sibling task worktree on branch `feat/todo-working-days` (historical branch name retained).
 Shortcut source belongs to chezmoi under `private_dot_config/my-scripts/bin`, following existing `ls-tree -> ls-by-name`. Make source changes in its own sibling task worktree; do not edit deployed scripts as source. Follow repository review, local merge, and installation/deployment authorization rules at handoff.
 
 ## Daily-schedule integration and initial commitments
@@ -81,4 +81,4 @@ Inspect source diffs, commit meaningful task changes, and hand back clean task w
 - All4 chezmoi target diffs verified; tests are already excluded by repository `.chezmoiignore`. No deployment performed.
 - Updated daily-schedule source passed skill-creator quick validation using an isolated uv environment with PyYAML.
 - User-authorized live population completed using the task binary after SQLite-consistent backup. New milestone274 plus items267–270 have their original deadlines and high Priority; statuses and Planned Dates preserved. Today's view has3 items;3-day and5-day views each have5 items.
-- Live backup and receipt: `/home/vimkim/.cache/todo-schedule-seed-20261006-163746/`. Existing installed executable and installed skill copies remain unchanged.
+- The live backup and receipt were kept in a local cache directory outside the repository. Existing installed executable and installed skill copies remain unchanged.
