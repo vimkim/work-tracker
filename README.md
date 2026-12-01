@@ -72,7 +72,7 @@ One ledger in daily use for about 16 weeks (2026-08-11 to 2026-12-01), shared by
 
 ## When work-tracker is not the right tool
 
-- **You want automatic recall of what agents did.** Work Tracker records only what someone writes. If an agent never calls it, nothing is recorded: in a scan of the author's Claude Code session transcripts for the 14 days before 2026-12-01, 27% of sessions with 50 or more tool calls in directories known to the ledger never called it (not all of them had something worth recording). A recall tool captures without asking.
+- **You want automatic recall of what agents did.** Work Tracker records only what someone writes. If an agent never calls it, nothing is recorded. A recall tool captures without asking.
 - **You need semantic search.** `search` is case-insensitive substring matching where every term must appear. There are no embeddings.
 - **You need cross-machine sync.** The ledger is one SQLite file on one host. Snapshots can be copied elsewhere, but nothing synchronizes ledgers.
 - **You need a team task board.** There are no accounts, assignments, or exclusive claims, and the dashboard is read-only and binds to localhost by default. An Actor attributes a History Entry; it is not an owner.
