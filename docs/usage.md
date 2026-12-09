@@ -66,6 +66,7 @@ Every History Entry also records the agent session that wrote it, so a session c
 | `search TERM...` | Find items whose title, description, or notes contain every term |
 | `brief` | Print a bounded resume brief for one Work Directory ([hooks.md](hooks.md)) |
 | `hook session-start` | Emit the brief as a Claude Code SessionStart hook; always exits 0 |
+| `hook stop` | Remind once per session when files changed but nothing was recorded ([hooks.md](hooks.md#end-of-session-record-check)); always exits 0 |
 | `path` | Show the SQLite database path |
 | `backup` | Save a complete, verified SQLite snapshot |
 | `backups` | List and verify snapshots, newest first |

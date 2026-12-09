@@ -201,6 +201,11 @@ impl Tracker {
                  CHECK (session_id IS NULL OR length(trim(session_id)) > 0)",
             )?;
         }
+        // Created after the migration: legacy ledgers gain the column above.
+        transaction.execute_batch(
+            "CREATE INDEX IF NOT EXISTS idx_history_session
+                 ON history_entries(session_id) WHERE session_id IS NOT NULL",
+        )?;
         transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         transaction.commit()?;
 
@@ -1114,6 +1119,17 @@ impl Tracker {
                 |row| row.get(0),
             )
             .optional()
+            .map_err(Into::into)
+    }
+
+    /// Whether any History Entry, on any Work Item, was written by this agent session.
+    pub fn session_has_history(&self, session_id: &str) -> Result<bool> {
+        self.connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM history_entries WHERE session_id = ?1)",
+                params![session_id],
+                |row| row.get(0),
+            )
             .map_err(Into::into)
     }
 

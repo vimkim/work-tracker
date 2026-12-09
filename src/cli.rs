@@ -261,6 +261,9 @@ pub struct HookArgs {
 pub enum HookEvent {
     /// Claude Code SessionStart: inject the brief for the session's cwd.
     SessionStart,
+    /// Claude Code Stop: remind once per session when files changed in a cwd with
+    /// actionable work but the session recorded no History Entry.
+    Stop,
 }
 
 #[derive(Debug, Args)]
@@ -559,6 +562,16 @@ pub fn database_path(explicit: Option<PathBuf>) -> Result<PathBuf> {
     Ok(env::current_dir()
         .context("failed to determine current directory")?
         .join("work-tracker.db"))
+}
+
+/// `$XDG_STATE_HOME`, else `~/.local/state`.
+pub fn state_home() -> Result<PathBuf> {
+    if let Some(base) = env::var_os("XDG_STATE_HOME").filter(|base| !base.is_empty()) {
+        return Ok(PathBuf::from(base));
+    }
+    env::var_os("HOME")
+        .map(|home| PathBuf::from(home).join(".local/state"))
+        .context("neither XDG_STATE_HOME nor HOME is set")
 }
 
 pub fn prepare_database_path(path: &Path) -> Result<()> {

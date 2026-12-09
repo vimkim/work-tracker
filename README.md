@@ -135,7 +135,7 @@ The skill teaches agents to check the tracker with `doctor`, search for and crea
 ## Documentation
 
 - [Usage](docs/usage.md): commands, listing, Work Directory scoping, dependencies, agent and script usage, search, and colors.
-- [Session-start brief and hooks](docs/hooks.md): how `brief` and `hook session-start` deliver state.
+- [Session-start brief and hooks](docs/hooks.md): how `brief` and `hook session-start` deliver state, and how `hook stop` flags a session that recorded nothing.
 - [Planning with Todo](docs/planning.md): Planned Dates, Due Dates, Priority, and the Todo View.
 - [Backups, recovery, and health checks](docs/operations.md): snapshots, daily backups, restore, `doctor`, and retention.
 - [Read-only dashboard](docs/dashboard.md): serving over an SSH tunnel and Host checks.

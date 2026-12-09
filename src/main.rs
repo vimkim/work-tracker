@@ -15,6 +15,7 @@ use work_tracker::{
     db::{ListFilter, NewWorkItem, Tracker, WorkDirectoryFilter, WorkItemUpdate, backup},
     domain::Status,
     output,
+    stop_check::{self, StopInput},
     todo::TodoWindow,
     web,
 };
@@ -369,32 +370,90 @@ fn build_brief(tracker: &Tracker, path: &Path, max_chars: usize) -> Result<Brief
     Ok(brief::render(&workdir, &items, max_chars))
 }
 
-/// Hooks must never block the agent: every failure becomes an empty context
-/// plus one line on standard error, and the process exits 0.
+/// Hooks must never block the agent: every failure becomes empty output plus
+/// one line on standard error, and the process exits 0.
 fn run_hook(database: Option<PathBuf>, event: HookEvent) {
-    let context = match event {
-        HookEvent::SessionStart => session_start_context(database).unwrap_or_else(|error| {
-            eprintln!("work-tracker hook: {error:#}");
-            String::new()
-        }),
-    };
-    let envelope = json!({
-        "hookSpecificOutput": {
-            "hookEventName": "SessionStart",
-            "additionalContext": context,
+    let envelope = match event {
+        HookEvent::SessionStart => {
+            let context = hook_input()
+                .and_then(|input| session_start_context(database, &input))
+                .unwrap_or_else(|error| {
+                    eprintln!("work-tracker hook: {error:#}");
+                    String::new()
+                });
+            Some(json!({
+                "hookSpecificOutput": {
+                    "hookEventName": "SessionStart",
+                    "additionalContext": context,
+                }
+            }))
         }
-    });
-    let _ = writeln!(io::stdout(), "{envelope}");
+        HookEvent::Stop => hook_input()
+            .and_then(|input| stop_message(database, &input))
+            .unwrap_or_else(|error| {
+                eprintln!("work-tracker hook: {error:#}");
+                None
+            })
+            .map(|message| json!({ "systemMessage": message })),
+    };
+    if let Some(envelope) = envelope {
+        let _ = writeln!(io::stdout(), "{envelope}");
+    }
 }
 
-fn session_start_context(database: Option<PathBuf>) -> Result<String> {
+fn hook_input() -> Result<serde_json::Value> {
     let mut input = String::new();
     io::stdin().read_to_string(&mut input)?;
-    let input: serde_json::Value = if input.trim().is_empty() {
-        json!({})
-    } else {
-        serde_json::from_str(&input)?
+    if input.trim().is_empty() {
+        return Ok(json!({}));
+    }
+    Ok(serde_json::from_str(&input)?)
+}
+
+/// The end-of-session reminder, or None when the session needs none. Cheap checks
+/// run first because the hook runs at the end of every turn.
+fn stop_message(database: Option<PathBuf>, input: &serde_json::Value) -> Result<Option<String>> {
+    let input = StopInput::from_json(input);
+    if stop_check::opted_out(std::env::var(stop_check::OPT_OUT_VARIABLE).ok().as_deref())
+        || input.stop_hook_active
+    {
+        return Ok(None);
+    }
+    let Some(session_id) = input.session_id.as_deref() else {
+        return Ok(None);
     };
+    let Some(marker) = stop_check::marker_path(&cli::state_home()?, session_id) else {
+        return Ok(None);
+    };
+    let database = cli::database_path(database)?;
+    if marker.exists() || !database.exists() {
+        return Ok(None);
+    }
+    let tracker = Tracker::open(&database)?;
+    if tracker.session_has_history(session_id)? {
+        return Ok(None);
+    }
+    let workdir =
+        cli::work_directory_query(input.cwd.as_deref().unwrap_or_else(|| Path::new(".")))?;
+    let actionable = tracker
+        .list_in_directory(
+            ListFilter::Actionable,
+            WorkDirectoryFilter::Exact(&workdir),
+            false,
+            1_000,
+        )?
+        .len();
+    let Some(transcript) = input.transcript_path.as_deref() else {
+        return Ok(None);
+    };
+    if actionable == 0 || !stop_check::session_changed_files(transcript)? {
+        return Ok(None);
+    }
+    stop_check::write_marker(&marker)?;
+    Ok(Some(stop_check::message(&workdir, actionable)))
+}
+
+fn session_start_context(database: Option<PathBuf>, input: &serde_json::Value) -> Result<String> {
     // A resumed session already holds its context; injecting again would
     // invalidate the prompt cache.
     if input["source"] == "resume" {

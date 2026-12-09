@@ -4,5 +4,6 @@ pub mod db;
 pub mod doctor;
 pub mod domain;
 pub mod output;
+pub mod stop_check;
 pub mod todo;
 pub mod web;
