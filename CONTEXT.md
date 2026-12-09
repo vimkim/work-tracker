@@ -24,6 +24,10 @@ _Avoid_: Audit row, log line
 The human, agent, or automation identity responsible for a History Entry.
 _Avoid_: Owner, assignee
 
+**Session ID**:
+The identifier of the agent session (Claude Code or Codex) that wrote a History Entry, recorded alongside the Actor. It is absent when the writer ran outside an agent session.
+_Avoid_: Worker ID, run ID
+
 **Work Directory**:
 The directory associated with a Work Item, used to recover work in a particular working context. Its association can be corrected or changed when work moves; it does not identify the Actor.
 _Avoid_: Project root, owner directory, creation directory

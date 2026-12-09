@@ -53,6 +53,7 @@ fn is_broken_pipe(error: &anyhow::Error) -> bool {
 
 async fn run(cli: Cli) -> Result<()> {
     let colors = cli.color.resolve(cli.json);
+    let session_id = cli.resolved_session_id();
     let database = cli::database_path(cli.database)?;
     match &cli.command {
         Command::Backup(args) => {
@@ -103,7 +104,7 @@ async fn run(cli: Cli) -> Result<()> {
         return Ok(());
     }
 
-    let mut tracker = Tracker::open(&database)?;
+    let mut tracker = Tracker::open(&database)?.with_session_id(session_id.as_deref());
     match cli.command {
         Command::Add(args) => {
             let workdir =

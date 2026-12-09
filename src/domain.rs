@@ -187,6 +187,9 @@ pub struct HistoryEntry {
     pub work_item_id: i64,
     pub kind: String,
     pub actor: String,
+    /// Agent session that wrote the entry, when the writer ran inside one.
+    #[serde(default)]
+    pub session_id: Option<String>,
     pub note: Option<String>,
     pub occurred_at: DateTime<Utc>,
     pub changes: Value,

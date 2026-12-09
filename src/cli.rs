@@ -29,8 +29,40 @@ pub struct Cli {
     #[arg(long, global = true, value_enum, default_value = "auto")]
     pub color: crate::output::ColorMode,
 
+    /// Agent session recorded on every History Entry this run writes. Defaults to
+    /// $CODEX_THREAD_ID, then $CLAUDE_CODE_SESSION_ID.
+    #[arg(long, global = true, env = "WORK_TRACKER_SESSION_ID")]
+    pub session_id: Option<String>,
+
     #[command(subcommand)]
     pub command: Command,
+}
+
+/// Agent harness variables that identify the current session, innermost
+/// harness first: a Codex run launched from Claude Code inherits both.
+const SESSION_ID_VARIABLES: [&str; 2] = ["CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID"];
+
+impl Cli {
+    /// The explicit session ID, else the first agent harness session ID set.
+    /// Blank values count as unset.
+    pub fn resolved_session_id(&self) -> Option<String> {
+        resolve_session_id(self.session_id.as_deref(), |name| env::var(name).ok())
+    }
+}
+
+fn resolve_session_id(
+    explicit: Option<&str>,
+    lookup: impl Fn(&str) -> Option<String>,
+) -> Option<String> {
+    let non_blank = |value: &str| {
+        let value = value.trim();
+        (!value.is_empty()).then(|| value.to_owned())
+    };
+    explicit.and_then(non_blank).or_else(|| {
+        SESSION_ID_VARIABLES
+            .iter()
+            .find_map(|name| lookup(name).as_deref().and_then(non_blank))
+    })
 }
 
 #[derive(Debug, Subcommand)]
@@ -546,6 +578,33 @@ pub fn prepare_database_path(path: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn session_id_prefers_explicit_then_innermost_harness() {
+        let both = |name: &str| match name {
+            "CODEX_THREAD_ID" => Some("codex-thread".to_owned()),
+            "CLAUDE_CODE_SESSION_ID" => Some("claude-session".to_owned()),
+            _ => None,
+        };
+        assert_eq!(
+            resolve_session_id(Some(" explicit "), both).as_deref(),
+            Some("explicit")
+        );
+        assert_eq!(
+            resolve_session_id(None, both).as_deref(),
+            Some("codex-thread")
+        );
+        assert_eq!(
+            resolve_session_id(Some("  "), |name| (name == "CLAUDE_CODE_SESSION_ID")
+                .then(|| "claude-session".to_owned()))
+            .as_deref(),
+            Some("claude-session")
+        );
+        assert_eq!(
+            resolve_session_id(None, |name| (name == "CODEX_THREAD_ID").then(String::new)),
+            None
+        );
+    }
 
     #[test]
     fn list_defaults_to_the_actionable_scope() -> Result<()> {

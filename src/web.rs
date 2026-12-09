@@ -156,8 +156,13 @@ async fn show_item(State(state): State<AppState>, Path(id): Path<i64>) -> WebRes
                 .as_deref()
                 .map(|note| format!("<p>{}</p>", escape(note)))
                 .unwrap_or_default();
+            let session = entry
+                .session_id
+                .as_deref()
+                .map(|session| format!(" (session {})", escape(session)))
+                .unwrap_or_default();
             format!(
-                "<li><div><strong>{}</strong><span>by {}</span></div><time>{}</time>{note}</li>",
+                "<li><div><strong>{}</strong><span>by {}{session}</span></div><time>{}</time>{note}</li>",
                 escape(&entry.kind.replace('_', " ")),
                 escape(&entry.actor),
                 entry

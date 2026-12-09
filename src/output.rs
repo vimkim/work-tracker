@@ -601,9 +601,14 @@ pub fn print_history(entries: &[HistoryEntry], omitted: usize) -> Result<()> {
         return Ok(());
     }
     for entry in entries {
+        let session = entry
+            .session_id
+            .as_deref()
+            .map(|session| format!(" (session {session})"))
+            .unwrap_or_default();
         writeln!(
             io::stdout(),
-            "{}  {:<14} by {}",
+            "{}  {:<14} by {}{session}",
             entry
                 .occurred_at
                 .with_timezone(&Local)

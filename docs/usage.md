@@ -46,6 +46,8 @@ work-tracker status 1 waiting --note "queued behind 12 builds"
 
 If neither is set, the CLI uses the current `USER`, then `unknown` as a last resort.
 
+Every History Entry also records the agent session that wrote it, so a session can later find its own records. The CLI takes the session ID from `--session-id` or `WORK_TRACKER_SESSION_ID`, then `CODEX_THREAD_ID`, then `CLAUDE_CODE_SESSION_ID`; the Codex ID wins because a Codex run started from Claude Code inherits both variables. Outside an agent session the field is `null`. `history --json` returns it as `session_id`, and human-readable history appends `(session ID)` after the Actor. The Actor stays the readable label; the session ID is the machine key.
+
 ## Commands
 
 | Command | Purpose |

@@ -21,7 +21,7 @@ use crate::todo::{TodoView, TodoWindow};
 pub mod backup;
 
 const RETENTION_DAYS: i64 = 60;
-pub const SCHEMA_VERSION: i64 = 4;
+pub const SCHEMA_VERSION: i64 = 5;
 const BUSY_TIMEOUT: StdDuration = StdDuration::from_secs(5);
 
 /// SQL list of the statuses that make a Work Item actionable. Keep in sync with
@@ -96,6 +96,7 @@ pub struct WorkItemUpdate<'a> {
 
 pub struct Tracker {
     connection: Connection,
+    session_id: Option<String>,
 }
 
 impl Tracker {
@@ -142,7 +143,8 @@ impl Tracker {
                 actor         TEXT NOT NULL CHECK (length(trim(actor)) > 0),
                 note          TEXT,
                 occurred_at   TEXT NOT NULL,
-                changes_json  TEXT NOT NULL
+                changes_json  TEXT NOT NULL,
+                session_id    TEXT CHECK (session_id IS NULL OR length(trim(session_id)) > 0)
             );
 
             CREATE TABLE IF NOT EXISTS work_dependencies (
@@ -187,12 +189,37 @@ impl Tracker {
                 ))?;
             }
         }
+        let history_columns = {
+            let mut statement = transaction.prepare("PRAGMA table_info(history_entries)")?;
+            statement
+                .query_map([], |row| row.get::<_, String>(1))?
+                .collect::<rusqlite::Result<Vec<_>>>()?
+        };
+        if !history_columns.iter().any(|column| column == "session_id") {
+            transaction.execute_batch(
+                "ALTER TABLE history_entries ADD COLUMN session_id TEXT
+                 CHECK (session_id IS NULL OR length(trim(session_id)) > 0)",
+            )?;
+        }
         transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         transaction.commit()?;
 
-        let tracker = Self { connection };
+        let tracker = Self {
+            connection,
+            session_id: None,
+        };
         tracker.purge_expired(Utc::now())?;
         Ok(tracker)
+    }
+
+    /// Attributes every History Entry this Tracker writes to an agent session.
+    /// Blank values are treated as no session.
+    pub fn with_session_id(mut self, session_id: Option<&str>) -> Self {
+        self.session_id = session_id
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned);
+        self
     }
 
     #[cfg(test)]
@@ -299,6 +326,7 @@ impl Tracker {
         let id = transaction.last_insert_rowid();
         insert_history(
             &transaction,
+            self.session_id.as_deref(),
             id,
             "created",
             actor.clone(),
@@ -318,6 +346,7 @@ impl Tracker {
             }
             insert_history(
                 &transaction,
+                self.session_id.as_deref(),
                 id,
                 "dependency_added",
                 actor,
@@ -587,6 +616,7 @@ impl Tracker {
         )?;
         insert_history(
             &transaction,
+            self.session_id.as_deref(),
             id,
             "updated",
             actor,
@@ -651,6 +681,7 @@ impl Tracker {
         )?;
         insert_history(
             &transaction,
+            self.session_id.as_deref(),
             id,
             kind,
             actor.clone(),
@@ -687,6 +718,7 @@ impl Tracker {
                 )?;
                 insert_history(
                     &transaction,
+                    self.session_id.as_deref(),
                     dependent_id,
                     "unblocked",
                     actor.clone(),
@@ -812,6 +844,7 @@ impl Tracker {
         }
         insert_history(
             &transaction,
+            self.session_id.as_deref(),
             id,
             "dependency_added",
             actor,
@@ -880,6 +913,7 @@ impl Tracker {
         let now_text = timestamp(now);
         insert_history(
             &transaction,
+            self.session_id.as_deref(),
             id,
             "dependency_removed",
             actor.clone(),
@@ -899,6 +933,7 @@ impl Tracker {
             let unblock_note = format_removed_unblock_note(&removed_blockers);
             insert_history(
                 &transaction,
+                self.session_id.as_deref(),
                 id,
                 "unblocked",
                 actor,
@@ -948,6 +983,7 @@ impl Tracker {
         let now = Utc::now();
         insert_history(
             &transaction,
+            self.session_id.as_deref(),
             id,
             "noted",
             actor,
@@ -970,7 +1006,7 @@ impl Tracker {
     pub fn history(&self, id: i64) -> Result<Vec<HistoryEntry>> {
         self.get(id)?;
         let mut statement = self.connection.prepare(
-            "SELECT id, work_item_id, kind, actor, note, occurred_at, changes_json
+            "SELECT id, work_item_id, kind, actor, note, occurred_at, changes_json, session_id
              FROM history_entries
              WHERE work_item_id = ?1
              ORDER BY id",
@@ -1315,8 +1351,10 @@ fn local_datetime(value: chrono::NaiveDateTime) -> Result<DateTime<Local>> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn insert_history(
     transaction: &Transaction<'_>,
+    session_id: Option<&str>,
     work_item_id: i64,
     kind: &str,
     actor: String,
@@ -1326,15 +1364,16 @@ fn insert_history(
 ) -> Result<()> {
     transaction.execute(
         "INSERT INTO history_entries
-         (work_item_id, kind, actor, note, occurred_at, changes_json)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+         (work_item_id, kind, actor, note, occurred_at, changes_json, session_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
             work_item_id,
             kind,
             actor,
             note,
             timestamp(occurred_at),
-            serde_json::to_string(changes)?
+            serde_json::to_string(changes)?,
+            session_id
         ],
     )?;
     Ok(())
@@ -1472,6 +1511,7 @@ fn row_to_history(row: &Row<'_>) -> rusqlite::Result<HistoryEntry> {
         work_item_id: row.get(1)?,
         kind: row.get(2)?,
         actor: row.get(3)?,
+        session_id: row.get(7)?,
         note: row.get(4)?,
         occurred_at: datetime_column(row, 5)?,
         changes: serde_json::from_str(&changes_json).map_err(|error| conversion_error(6, error))?,
