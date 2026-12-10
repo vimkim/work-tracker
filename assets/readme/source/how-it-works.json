@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "work-tracker: one SQLite ledger, three readers",
+    "output": ".archify/how-it-works.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/vimkim/work-tracker.git",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "068ac2550fb3dadd8f720f1faebfc696f6a6e6f0"
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "cols": 3,
+    "gapX": 150,
+    "gapY": 90,
+    "origin": [
+      80,
+      40
+    ]
+  },
+  "components": [
+    {
+      "id": "agent",
+      "type": "external",
+      "label": "Agent or human",
+      "sublabel": "Claude Code, Codex, shell",
+      "sources": [
+        {
+          "path": "src/cli.rs",
+          "line": 92,
+          "end_line": 100,
+          "label": "subcommands"
+        }
+      ],
+      "row": 0,
+      "col": 0
+    },
+    {
+      "id": "cli",
+      "type": "backend",
+      "label": "work-tracker CLI",
+      "sublabel": "add, status, note, list",
+      "sources": [
+        {
+          "path": "src/main.rs",
+          "line": 55,
+          "end_line": 130,
+          "label": "run dispatch"
+        }
+      ],
+      "row": 0,
+      "col": 1
+    },
+    {
+      "id": "tracker",
+      "type": "backend",
+      "label": "Tracker",
+      "sublabel": "src/db.rs transactions",
+      "sources": [
+        {
+          "path": "src/db.rs",
+          "line": 102,
+          "end_line": 119,
+          "label": "Tracker::open"
+        },
+        {
+          "path": "src/db.rs",
+          "line": 1371,
+          "end_line": 1395,
+          "label": "insert_history"
+        }
+      ],
+      "row": 1,
+      "col": 1
+    },
+    {
+      "id": "ledger",
+      "type": "database",
+      "label": "SQLite WAL file",
+      "sublabel": "work_items, history_entries",
+      "sources": [
+        {
+          "path": "src/cli.rs",
+          "line": 552,
+          "end_line": 565,
+          "label": "database_path"
+        },
+        {
+          "path": "src/db.rs",
+          "line": 1286,
+          "end_line": 1308,
+          "label": "enable_wal"
+        }
+      ],
+      "row": 2,
+      "col": 1
+    },
+    {
+      "id": "hook",
+      "type": "backend",
+      "label": "hook session-start",
+      "sublabel": "brief of cwd, 9,000 chars",
+      "sources": [
+        {
+          "path": "src/main.rs",
+          "line": 375,
+          "end_line": 390,
+          "label": "run_hook"
+        },
+        {
+          "path": "src/main.rs",
+          "line": 456,
+          "end_line": 471,
+          "label": "session_start_context"
+        },
+        {
+          "path": "src/brief.rs",
+          "line": 9,
+          "end_line": 9,
+          "label": "DEFAULT_MAX_CHARS"
+        }
+      ],
+      "row": 1,
+      "col": 0
+    },
+    {
+      "id": "dashboard",
+      "type": "frontend",
+      "label": "serve",
+      "sublabel": "read-only HTML :8787",
+      "sources": [
+        {
+          "path": "src/web.rs",
+          "line": 30,
+          "end_line": 52,
+          "label": "serve and router"
+        }
+      ],
+      "row": 1,
+      "col": 2
+    },
+    {
+      "id": "backup",
+      "type": "backend",
+      "label": "backup",
+      "sublabel": "verified snapshot copy",
+      "sources": [
+        {
+          "path": "src/db/backup.rs",
+          "line": 41,
+          "end_line": 59,
+          "label": "backup::create"
+        }
+      ],
+      "row": 2,
+      "col": 2
+    }
+  ],
+  "connections": [
+    {
+      "id": "agent-cli",
+      "from": "agent",
+      "to": "cli",
+      "label": "CLI call",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cli-tracker",
+      "from": "cli",
+      "to": "tracker",
+      "label": "mutate or query"
+    },
+    {
+      "id": "tracker-ledger",
+      "from": "tracker",
+      "to": "ledger",
+      "label": "row + History Entry"
+    },
+    {
+      "id": "agent-hook",
+      "from": "agent",
+      "to": "hook",
+      "label": "SessionStart JSON"
+    },
+    {
+      "id": "hook-tracker",
+      "from": "hook",
+      "to": "tracker",
+      "label": "actionable in cwd"
+    },
+    {
+      "id": "hook-agent",
+      "from": "hook",
+      "to": "agent",
+      "label": "additionalContext",
+      "variant": "dashed"
+    },
+    {
+      "id": "dashboard-tracker",
+      "from": "dashboard",
+      "to": "tracker",
+      "label": "daily view"
+    },
+    {
+      "id": "backup-ledger",
+      "from": "backup",
+      "to": "ledger",
+      "label": "snapshot"
+    }
+  ]
+}

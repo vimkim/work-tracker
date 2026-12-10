@@ -38,4 +38,8 @@ Work Tracker preserves the current status and context of long-running work acros
 - `just check` — run formatting, Clippy, and tests.
 - `just release` — build an optimized binary.
 - `just install` / `just uninstall` — manage the current-user installation.
-- `just serve` — run the dashboard with the default database on `0.0.0.0:8787`; use `just serve 127.0.0.1:8787` to bind to localhost only.
+- `just lint` — run Clippy with warnings as errors.
+- `just serve` — run the dashboard with the default database on `0.0.0.0:8787`, allowing the `dev2_host` address through the Host check; use `just serve 127.0.0.1:8787` to bind to localhost only.
+- `just serve-dev2` — run the dashboard on the `dev2_host` address only.
+- `just readme-diagrams` — regenerate the README how-it-works SVGs from `assets/readme/source/how-it-works.json` with Archify.
+- `just clean` — remove Cargo build artifacts.
